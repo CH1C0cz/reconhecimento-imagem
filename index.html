@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Francisco José Machado do Carmo – Reconhecimento de Imagem</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:        #0a0c10;
+      --surface:   #111520;
+      --card:      #161b28;
+      --border:    #1e2535;
+      --accent:    #00e5ff;
+      --accent2:   #7b5ea7;
+      --text:      #e8eaf6;
+      --muted:     #6c7a99;
+      --radius:    16px;
+      --glow:      0 0 18px rgba(0,229,255,.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(0,229,255,.08) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 40% at 90% 80%, rgba(123,94,167,.10) 0%, transparent 60%);
+    }
+
+    /* ── HEADER ─────────────────────────────────────── */
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,12,16,.85);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 18px 24px;
+    }
+    .logo-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: var(--glow);
+      flex-shrink: 0;
+    }
+    .site-title {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(.75rem, 2vw, .95rem);
+      color: var(--muted);
+      letter-spacing: .06em;
+    }
+    .site-title span { color: var(--accent); }
+
+    /* ── HERO TAG ────────────────────────────────────── */
+    .hero-tag {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: .7rem;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid rgba(0,229,255,.3);
+      padding: 4px 12px;
+      border-radius: 50px;
+      margin-bottom: 14px;
+    }
+    h1.display-title {
+      font-size: clamp(1.8rem, 5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -.02em;
+    }
+    h1.display-title .hi {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 480px;
+    }
+
+    /* ── CAMERA CARD ─────────────────────────────────── */
+    .camera-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+    }
+    .camera-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(0,229,255,.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* webcam wrapper */
+    #webcam-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 220px;
+      background: #0d1018;
+      border-radius: var(--radius) var(--radius) 0 0;
+      overflow: hidden;
+      position: relative;
+    }
+    #webcam-container canvas {
+      border-radius: 0;
+      max-width: 100%;
+      display: block;
+    }
+
+    /* placeholder */
+    .cam-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: .85rem;
+      padding: 40px;
+      text-align: center;
+    }
+    .cam-placeholder i { font-size: 2.4rem; color: var(--border); }
+
+    /* scanning line animation */
+    @keyframes scanline {
+      0%   { top: -2px; }
+      100% { top: 100%; }
+    }
+    .scan-line {
+      position: absolute;
+      left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: scanline 2s linear infinite;
+      display: none;
+      z-index: 10;
+    }
+    body.running .scan-line { display: block; }
+
+    /* corner decorations */
+    .cam-corner {
+      position: absolute;
+      width: 18px; height: 18px;
+      border-color: var(--accent);
+      border-style: solid;
+      opacity: .7;
+    }
+    .cam-corner.tl { top:10px; left:10px;  border-width:2px 0 0 2px; }
+    .cam-corner.tr { top:10px; right:10px; border-width:2px 2px 0 0; }
+    .cam-corner.bl { bottom:10px; left:10px;  border-width:0 0 2px 2px; }
+    .cam-corner.br { bottom:10px; right:10px; border-width:0 2px 2px 0; }
+
+    /* status badge */
+    .status-badge {
+      position: absolute;
+      top: 10px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,.7);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      font-family: 'Space Mono', monospace;
+      font-size: .62rem;
+      letter-spacing: .1em;
+      padding: 3px 10px;
+      color: var(--muted);
+      z-index: 5;
+    }
+    body.running .status-badge { color: var(--accent); border-color: rgba(0,229,255,.4); }
+
+    /* ── START BUTTON ────────────────────────────────── */
+    .btn-start {
+      background: linear-gradient(135deg, var(--accent), #00b4cc);
+      color: #000;
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      font-size: .85rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform .2s, box-shadow .2s;
+      box-shadow: 0 4px 20px rgba(0,229,255,.3);
+    }
+    .btn-start:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(0,229,255,.45);
+    }
+    .btn-start:active:not(:disabled) { transform: translateY(0); }
+    .btn-start:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+    .btn-start .bi { font-size: 1rem; }
+
+    /* pulse ring */
+    .btn-wrap { position: relative; display: inline-block; }
+    @keyframes pulse-ring {
+      0%   { transform: scale(1);   opacity: .5; }
+      100% { transform: scale(1.5); opacity: 0; }
+    }
+    body.running .btn-start::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 50px;
+      border: 2px solid var(--accent);
+      animation: pulse-ring 1.4s ease-out infinite;
+    }
+
+    /* ── LABELS / PROGRESS ───────────────────────────── */
+    .results-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .results-title {
+      font-family: 'Space Mono', monospace;
+      font-size: .7rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .label-row {
+      margin-bottom: 18px;
+    }
+    .label-row:last-child { margin-bottom: 0; }
+    .label-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+    .label-name {
+      font-size: .88rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 70%;
+    }
+    .label-pct {
+      font-family: 'Space Mono', monospace;
+      font-size: .8rem;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* custom progress bar */
+    .prog-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 50px;
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      border-radius: 50px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      width: 0%;
+      transition: width .35s ease;
+    }
+    .label-row.top .prog-fill {
+      background: linear-gradient(90deg, #00b4cc, #00e5ff);
+      box-shadow: 0 0 8px rgba(0,229,255,.5);
+    }
+
+    /* ── EMPTY STATE ─────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: .85rem;
+      padding: 32px 0;
+    }
+    .empty-state i { font-size: 2rem; display: block; margin-bottom: 8px; }
+
+    /* ── FOOTER ──────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: .65rem;
+      letter-spacing: .06em;
+    }
+
+    /* ── RESPONSIVE TWEAKS ───────────────────────────── */
+    @media (max-width: 576px) {
+      .header-inner { padding: 14px 16px; }
+      .btn-start { padding: 12px 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────── -->
+<header>
+  <div class="header-inner">
+    <div class="logo-dot"></div>
+    <div class="site-title">
+      <span>Francisco José</span> Machado do Carmo
+    </div>
+  </div>
+</header>
+
+<!-- ── MAIN ────────────────────────────────────────────── -->
+<main class="container py-5">
+
+  <!-- Hero text -->
+  <div class="mb-5">
+    <div class="hero-tag"><i class="bi bi-cpu me-1"></i>Teachable Machine</div>
+    <h1 class="display-title mb-3">
+      Reconhecimento<br>de <span class="hi">Imagem</span>
+    </h1>
+    <p class="subtitle">
+      Classificação em tempo real usando sua câmera e um modelo treinado com Google Teachable Machine.
+    </p>
+  </div>
+
+  <div class="row g-4 align-items-start">
+
+    <!-- Camera column -->
+    <div class="col-12 col-lg-6">
+      <div class="camera-card">
+
+        <!-- Webcam viewport -->
+        <div id="webcam-container">
+          <div class="scan-line"></div>
+          <div class="cam-corner tl"></div>
+          <div class="cam-corner tr"></div>
+          <div class="cam-corner bl"></div>
+          <div class="cam-corner br"></div>
+          <div class="status-badge" id="status-badge">AGUARDANDO</div>
+
+          <!-- Placeholder shown before start -->
+          <div class="cam-placeholder" id="cam-placeholder">
+            <i class="bi bi-camera-video-off"></i>
+            <span>Câmera inativa.<br>Clique em Iniciar para conceder acesso.</span>
+          </div>
+        </div>
+
+        <!-- Button area -->
+        <div class="p-4 text-center">
+          <div class="btn-wrap">
+            <button id="btn-start" class="btn-start" onclick="init()">
+              <i class="bi bi-camera-video" id="btn-icon"></i>
+              <span id="btn-label">Ativar Câmera</span>
+            </button>
+          </div>
+          <p class="mt-3 text-center" style="font-size:.75rem;color:var(--muted);">
+            <i class="bi bi-shield-lock me-1"></i>
+            Sua câmera é usada apenas localmente. Nenhum dado é enviado.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results column -->
+    <div class="col-12 col-lg-6">
+      <div class="results-card p-4">
+        <p class="results-title"><i class="bi bi-bar-chart-line me-1"></i>Resultados da Classificação</p>
+        <div id="label-container">
+          <!-- empty state -->
+          <div class="empty-state" id="empty-state">
+            <i class="bi bi-hourglass-split"></i>
+            Inicie a câmera para ver as previsões em tempo real.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ── FOOTER ───────────────────────────────────────────── -->
+<footer class="py-3 mt-4">
+  <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+    <span>© 2024 Francisco José Machado do Carmo</span>
+    <span style="color:var(--border);">Powered by TensorFlow.js &amp; Teachable Machine</span>
+  </div>
+</footer>
+
+<!-- ── SCRIPTS ──────────────────────────────────────────── -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+  const MODEL_URL = "https://teachablemachine.withgoogle.com/models/7yE8dazGw/";
+
+  let model, webcam, maxPredictions;
+  let labelRows = [];   // array of { nameEl, fillEl, pctEl, row }
+  let started = false;
+
+  async function init() {
+    if (started) return;
+    started = true;
+
+    const btn       = document.getElementById("btn-start");
+    const btnLabel  = document.getElementById("btn-label");
+    const btnIcon   = document.getElementById("btn-icon");
+    const badge     = document.getElementById("status-badge");
+
+    // Button loading state
+    btn.disabled = true;
+    btnIcon.className = "bi bi-arrow-repeat spin";
+    btnLabel.textContent = "Carregando…";
+    badge.textContent = "CARREGANDO";
+
+    try {
+      // Load model
+      model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+      maxPredictions = model.getTotalClasses();
+
+      // Setup webcam
+      webcam = new tmImage.Webcam(340, 340, true);
+      await webcam.setup();
+      await webcam.play();
+
+      // DOM updates
+      document.body.classList.add("running");
+      document.getElementById("cam-placeholder").style.display = "none";
+      document.getElementById("webcam-container").appendChild(webcam.canvas);
+      badge.textContent = "AO VIVO";
+
+      // Button done state
+      btnIcon.className = "bi bi-camera-video-fill";
+      btnLabel.textContent = "Câmera Ativa";
+
+      // Build label rows
+      buildLabelRows();
+
+      // Start loop
+      window.requestAnimationFrame(loop);
+
+    } catch (err) {
+      console.error(err);
+      badge.textContent = "ERRO";
+      btnLabel.textContent = "Erro – tente novamente";
+      btnIcon.className = "bi bi-exclamation-triangle";
+      btn.disabled = false;
+      started = false;
+    }
+  }
+
+  function buildLabelRows() {
+    const container = document.getElementById("label-container");
+    document.getElementById("empty-state").remove();
+    labelRows = [];
+
+    for (let i = 0; i < maxPredictions; i++) {
+      const row = document.createElement("div");
+      row.className = "label-row";
+
+      const header = document.createElement("div");
+      header.className = "label-header";
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "label-name";
+      nameEl.textContent = "—";
+
+      const pctEl = document.createElement("div");
+      pctEl.className = "label-pct";
+      pctEl.textContent = "0%";
+
+      const track = document.createElement("div");
+      track.className = "prog-track";
+
+      const fill = document.createElement("div");
+      fill.className = "prog-fill";
+      track.appendChild(fill);
+
+      header.appendChild(nameEl);
+      header.appendChild(pctEl);
+      row.appendChild(header);
+      row.appendChild(track);
+      container.appendChild(row);
+
+      labelRows.push({ nameEl, fillEl: fill, pctEl, row });
+    }
+  }
+
+  async function loop() {
+    webcam.update();
+    await predict();
+    window.requestAnimationFrame(loop);
+  }
+
+  async function predict() {
+    const prediction = await model.predict(webcam.canvas);
+
+    // Sort to find the top class
+    const sorted = [...prediction].sort((a, b) => b.probability - a.probability);
+    const topClass = sorted[0].className;
+
+    prediction.forEach((p, i) => {
+      const pct = Math.round(p.probability * 100);
+      const { nameEl, fillEl, pctEl, row } = labelRows[i];
+
+      nameEl.textContent = p.className;
+      pctEl.textContent  = pct + "%";
+      fillEl.style.width = pct + "%";
+
+      // Highlight the top class
+      row.classList.toggle("top", p.className === topClass);
+    });
+  }
+</script>
+
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { display: inline-block; animation: spin .8s linear infinite; }
+</style>
+
+</body>
+</html>
